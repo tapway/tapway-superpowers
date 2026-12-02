@@ -141,6 +141,9 @@ Use `gh pr create` with a structured body. Target branch defaults to `staging`:
 ## Release note
 [One to three plain sentences on what changes for users, or "None"]
 
+## Upgrade note
+[One line per step an upgrader must take (a new port, a migration, a firewall rule, a renamed variable), or "None"]
+
 ## Work Package
 [Link to docs/checklists/[feature]-checklist.md if applicable]
 Plan: docs/plans/[feature-name].md   <- required unless this PR adds or updates the plan itself
@@ -164,6 +167,9 @@ gh pr create \
 
 ## Release note
 [One to three plain sentences on what changes for users, or "None"]
+
+## Upgrade note
+[One line per step an upgrader must take (a new port, a migration, a firewall rule, a renamed variable), or "None"]
 
 ## Test Plan
 - [ ] ...

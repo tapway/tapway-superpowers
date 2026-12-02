@@ -53,6 +53,9 @@ jobs:
       - name: Descriptive release notes
         run: python tests/test_release_notes.py
 
+      - name: /release version bump (no push before the changelog is filled in)
+        run: python tests/test_bump_release.py
+
       - name: tool-guard hook (secrets, branches, ask-before-changes)
         run: python tests/test_tool_guard.py
 

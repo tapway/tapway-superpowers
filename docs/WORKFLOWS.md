@@ -210,9 +210,29 @@ bump is derived from conventional commits since the last tag for the same env.
 - No prior tag for the env → starts from 0.0.0 so the first conventional commit
   rolls to a sane version.
 - No PR merged since the previous tag → notes say "No user-facing changes" and link the comparison.
-- A PR has no `## Release note` → its summary or first paragraph is used.
+- A PR has no `## Release note` → its summary or first paragraph is used, cut at a sentence end.
 - The notes script fails → GitHub's title-only notes are published instead.
-- Staging promoted by squash → only the promotion PR is listed; use a merge commit.
+- Staging promoted by squash or by merge commit → the **promotion PR is opened**:
+  the notes describe every PR inside it (commits are read through the compare API
+  above 250), list commits that belong to no PR separately, and say so when the
+  range cannot be read completely. If opening it fails, the promotion's own line is
+  kept.
+- A PR says "no longer accepts", "used to return", "now rejects" and the like
+  without a `type!:` title or `BREAKING CHANGE:` footer → listed under **Possible
+  breaking changes (review before publishing)**, apart from confirmed ones.
+- A PR has a `## Upgrade note` → its lines go under **Upgrade notes**.
+- A PR that only cleans the repo up (typed `docs`, `ci`, `chore`, `test`, `style`,
+  `build` or `refactor`; a release note of `None`; or an untyped PR that changes
+  only docs, tests or CI files) → left out, with one "Not listed: N ..." line at
+  the end. It stays in when it is breaking or has a written `## Release note` or
+  `## Upgrade note`. A `chore`, `build`, `refactor` or `ci` PR whose title says it
+  removes or replaces something (or mentions ports, nginx or routes) is listed under
+  **Possible breaking changes (review before publishing)**, not dropped.
+- Per-repo settings live in `.github/release-notes.json` (`emoji`,
+  `breaking_phrases`, `staging_branch`, `ignore_types`, `ignore_by_files`,
+  `show_ignored_count`, `review_cleanup`); emoji markers are off by default and
+  `--emoji on|off` beats the file. `--compare-with staging` adds the PRs that are on
+  staging and not in the release. A worked example: [release-notes-example.md](release-notes-example.md).
 
 **Planned — nightly auto-update (issue #67).** The PR-based skill sync is
 replaced by a nightly release: commit to `main`, bump the version in every

@@ -381,9 +381,41 @@ its summary, grouped into features, fixes and other changes
 (`scripts/release_notes.py`).
 
 - Write the `## Release note` section for users, or `None` if they will not notice.
-- Promote staging to production with a **merge commit**. A squash leaves only the
-  promotion PR in the notes.
-- Changes pushed without a PR are not listed.
+- Write `## Upgrade note` only when someone upgrading must do something (a new
+  port, a migration, a firewall rule, a renamed variable, a token no longer
+  accepted), one line per step, or `None`. Those lines become **Upgrade notes**.
+- Promote staging to production with a squash or a merge commit, as you like. A
+  promotion PR (staging into a production branch, or a PR with 30+ commits that
+  holds several PRs) is **opened**: the notes describe every PR inside it, and list
+  commits that belong to no PR separately. If its range cannot be read completely
+  the notes say so.
+- **Breaking changes** come from a `type!:` title or a `BREAKING CHANGE:` footer
+  line. A PR whose text says "no longer accepts", "used to return", "now rejects",
+  "removed" and the like goes to **Possible breaking changes (review before
+  publishing)**, so nobody mistakes it for a confirmed one.
+- **Clean-up PRs are left out.** A PR typed `docs`, `ci`, `chore`, `test`, `style`,
+  `build` or `refactor`, a PR whose `## Release note` is `None`, and an untyped PR
+  that changes only documentation, tests or CI files add no feature, so the notes
+  do not list them. The notes end with one line saying how many were left out, and
+  the CI log names each one. The author can make such a PR visible by writing a
+  `## Release note` or an `## Upgrade note`, or by marking it breaking. A `feat` or
+  `fix` is always kept unless its release note says `None`. One exception: a
+  `chore`, `build`, `refactor` or `ci` PR whose **title** says it removes, replaces,
+  deprecates, renames, drops or deletes something, or mentions ports, nginx or
+  routes, goes to **Possible breaking changes (review before publishing)** instead,
+  unless its changed files are only docs, tests or CI. `docs`, `test` and `style`
+  never do. Tune it with `ignore_types`, `ignore_by_files`, `show_ignored_count`
+  and `review_cleanup` in `.github/release-notes.json`.
+- Emoji section markers are **off** by default. Turn them on with `--emoji on`
+  or `"emoji": true` in `.github/release-notes.json`; the flag wins over the file.
+  Unicode characters are used, not `:shortcodes:`.
+- `--compare-with staging` adds **On staging, not in this release**: the PRs that
+  are on that branch and not in the release.
+- Each repo has its own notes and its own settings file, so a backend and a
+  frontend repo can differ.
+- A worked before-and-after example, checked by a test, is in
+  [docs/release-notes-example.md](docs/release-notes-example.md).
+- Changes pushed without a PR are listed as direct commits only inside a promotion.
 - In a private repo, grant the calling job `pull-requests: read`, or the notes
   carry titles only.
 
@@ -558,7 +590,7 @@ Subagent definitions for use with the TDD and autoship skills:
 | `/repo-docs` | Legacy / All | Generate architecture, schema, workflow, deployment docs |
 | `/cleanup` | Individual | Remove template artifacts *(tapway-claude-template users only)* |
 | `/review` | All | Three-tier self-review before PR |
-| `/release <patch\|minor\|major>` | All | Semver bump, release notes, git tag |
+| `/release <patch\|minor\|major\|commit>` | All | Bump this plugin's version and add a changelog section; commits only after the section is filled in. Product repo release notes come from `scripts/release_notes.py` via `release.yml`, not from this command |
 | `/upgrade-skills` | All | Update all plugins to latest |
 
 ---

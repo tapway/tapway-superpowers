@@ -8,6 +8,13 @@ plan it implements, on its own line:  Plan: docs/plans/<name>.md -->
 <!-- One to three plain sentences on what changes for users. It is copied into
 the release notes. Write "None" if users will not notice. -->
 
+## Upgrade note
+
+<!-- Only if someone upgrading must DO something: a new port, a migration, a firewall
+rule, a renamed variable, a token that is no longer accepted. One line per step. It
+is copied into the release notes under "Upgrade notes". Write "None" if there is
+nothing to do. -->
+
 ## Docs impact
 
 <!-- For code/config/skill changes, replace this comment with one plain line:

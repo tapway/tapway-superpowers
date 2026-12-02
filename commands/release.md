@@ -1,130 +1,51 @@
-# /release — Bump Version and Prepare a Release
+# /release — Bump this plugin's version and prepare its release
 
-Bumps the version in `plugin.json` and `marketplace.json`, adds a new section header to `CHANGELOG.md`, commits, and prints the exact commands to tag and publish the release.
+Bumps the version of **this plugin** in `plugin.json` and `marketplace.json`, adds a `## [X.Y.Z]` section to `CHANGELOG.md`, and — only after you have filled that section in — commits it. It does not read pull requests and it does not make release notes for a product repo: those come from `scripts/release_notes.py`, run by the release workflow (`release.yml`) on every merge.
 
 ## Usage
 ```
-/release patch    # 1.0.0 → 1.0.1
-/release minor    # 1.0.0 → 1.1.0
-/release major    # 1.0.0 → 2.0.0
+/release patch     # 1.0.0 → 1.0.1
+/release minor     # 1.0.0 → 1.1.0
+/release major     # 1.0.0 → 2.0.0
+/release commit    # after the changelog section is filled in
 ```
 
 ## What it does
-1. Reads current version from `.claude-plugin/plugin.json`
-2. Bumps it according to the argument
-3. Writes new version to both `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`
-4. Prepends a new `## [X.Y.Z] — YYYY-MM-DD` section to `CHANGELOG.md`
-5. Commits the version bump
-6. Prints the tag + GitHub release commands to run locally
+1. **`prepare`** reads the version from `.claude-plugin/plugin.json`, bumps it, writes it to both manifests and adds a new `## [X.Y.Z] — YYYY-MM-DD` section to `CHANGELOG.md` with a placeholder line. **It makes no commit and no push.**
+2. You write what changed under that section (or ask the agent to draft it from the merged PRs and read it before it is kept).
+3. **`commit`** refuses while the placeholder is still there. Once it is gone it commits the three files and nothing else, with `chore: bump version to X.Y.Z`. It pushes only when you ask (`--push`), and only the **current branch**, never a hard-coded one.
+4. It prints the tag and release commands to run locally.
 
-> **Note:** The tag itself must be pushed from a local machine — the Claude Code web environment cannot push git tags. The commands are printed at the end for you to copy.
+> **Note:** the tag itself must be pushed from a local machine — the Claude Code web environment cannot push git tags.
 
 ## Implementation
 
+All the logic lives in `scripts/bump_release.py` (tested in `tests/test_bump_release.py`).
+
 ```bash
 set -e
+KIND="${1:-}"
 
-BUMP="${1:-}"
-if [[ "$BUMP" != "patch" && "$BUMP" != "minor" && "$BUMP" != "major" ]]; then
-  echo "ERROR: argument must be one of: patch, minor, major" >&2
-  exit 1
-fi
-
-# Read current version from plugin.json
-CURRENT=$(python3 -c "import json; print(json.load(open('.claude-plugin/plugin.json'))['version'])")
-IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
-
-# Bump
-case "$BUMP" in
-  major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
-  minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
-  patch) PATCH=$((PATCH + 1)) ;;
+case "$KIND" in
+  patch|minor|major)
+    python3 scripts/bump_release.py prepare "$KIND"
+    echo ""
+    echo "Fill in the new section of CHANGELOG.md, then run: /release commit"
+    ;;
+  commit)
+    # Refuses (exit 1) while the changelog still has the placeholder. Add --push only if the user asked for it.
+    python3 scripts/bump_release.py commit
+    ;;
+  *)
+    echo "ERROR: argument must be one of: patch, minor, major, commit" >&2
+    exit 1
+    ;;
 esac
-NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
-TODAY=$(date +%Y-%m-%d)
+```
 
-echo "Bumping $CURRENT → $NEW_VERSION"
+Other subcommands, for reference:
 
-# Update plugin.json
-python3 - <<PYEOF
-import json
-for path in ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json']:
-    with open(path) as f:
-        data = json.load(f)
-    # plugin.json has top-level version
-    if 'version' in data:
-        data['version'] = '$NEW_VERSION'
-    # marketplace.json has nested versions
-    if 'metadata' in data:
-        data['metadata']['version'] = '$NEW_VERSION'
-    if 'plugins' in data:
-        for p in data['plugins']:
-            p['version'] = '$NEW_VERSION'
-    with open(path, 'w') as f:
-        json.dump(data, f, indent=2)
-        f.write('\n')
-    print(f'Updated {path}')
-PYEOF
-
-# Prepend new version block to CHANGELOG.md (Keep a Changelog format)
-# Inserts after the header block (first 6 lines: title, blank, description, format link, semver link, blank)
-NEW_SECTION="## [$NEW_VERSION] — $TODAY
-
-### Added
-
-- _(fill in before pushing)_
-
----
-
-"
-python3 - <<PYEOF
-with open('CHANGELOG.md', 'r') as f:
-    content = f.read()
-
-# Find the insertion point: after the header, before the first ## section
-import re
-match = re.search(r'\n## \[', content)
-if match:
-    insert_at = match.start() + 1  # after the \n
-    new_content = content[:insert_at] + """$NEW_SECTION""" + content[insert_at:]
-else:
-    new_content = content + '\n$NEW_SECTION'
-
-with open('CHANGELOG.md', 'w') as f:
-    f.write(new_content)
-print('Updated CHANGELOG.md')
-PYEOF
-
-echo ""
-echo "Fill in the [$NEW_VERSION] section in CHANGELOG.md, then:"
-echo ""
-
-# Commit version bump files (changelog will be committed separately after editing)
-git add .claude-plugin/plugin.json .claude-plugin/marketplace.json CHANGELOG.md
-git commit -m "chore: bump version to $NEW_VERSION"
-git push origin main
-
-echo ""
-echo "✅ Version $NEW_VERSION committed and pushed."
-echo ""
-echo "════════════════════════════════════════════"
-echo "  Run these locally to tag and publish:"
-echo "════════════════════════════════════════════"
-echo ""
-echo "  git pull origin main"
-echo "  git tag -a v$NEW_VERSION -m \"v$NEW_VERSION\""
-echo "  git push origin v$NEW_VERSION"
-echo ""
-echo "  # PowerShell — create GitHub release:"
-echo "  \$content = Get-Content CHANGELOG.md -Raw"
-echo "  \$notes = [regex]::Match(\$content, '(?s)## \[$NEW_VERSION\].*?(?=\r?\n---\r?\n)').Value"
-echo "  \$notes | Set-Content release-notes.tmp -Encoding utf8"
-echo "  gh release create v$NEW_VERSION --title \"v$NEW_VERSION\" --notes-file release-notes.tmp"
-echo "  Remove-Item release-notes.tmp"
-echo ""
-echo "  # bash/zsh — create GitHub release:"
-echo "  gh release create v$NEW_VERSION \\"
-echo "    --title \"v$NEW_VERSION\" \\"
-echo "    --notes \"\$(sed -n '/## \[$NEW_VERSION\]/,/^---/{ /^---/!p }' CHANGELOG.md | sed '1d')\""
-echo "════════════════════════════════════════════"
+```bash
+python3 scripts/bump_release.py check                      # exit 1 while the placeholder is there
+python3 scripts/bump_release.py notes --version 1.2.3      # that version's section, for `gh release create --notes-file`
 ```

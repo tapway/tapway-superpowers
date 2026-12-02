@@ -232,7 +232,7 @@ bump is derived from conventional commits since the last tag for the same env.
   `breaking_phrases`, `staging_branch`, `ignore_types`, `ignore_by_files`,
   `show_ignored_count`, `review_cleanup`); emoji markers are off by default and
   `--emoji on|off` beats the file. `--compare-with staging` adds the PRs that are on
-  staging and not in the release.
+  staging and not in the release. A worked example: [release-notes-example.md](release-notes-example.md).
 
 **Planned — nightly auto-update (issue #67).** The PR-based skill sync is
 replaced by a nightly release: commit to `main`, bump the version in every

@@ -141,7 +141,7 @@ class Breaking(unittest.TestCase):
     def test_unlabelled_breaking_text_gets_a_separate_review_section(self):
         notes = build(
             [(1, "fix(api): header only", "a"), (2, "fix: other", "b")],
-            {1: "`/mqtt/events` no longer accepts `?token=`.", 2: "Fixes a typo."},
+            {1: "`/orders` no longer accepts `?token=`.", 2: "Fixes a typo."},
         )
         headings = [line for line in notes.splitlines() if line.startswith("## ")]
         self.assertEqual(headings[0], "## Possible breaking changes (review before publishing)")
@@ -208,7 +208,7 @@ class Settings(unittest.TestCase):
 
 
 def meta(**kw):
-    d = dict(number=297, title="Pushing v2.2.3 (Staging) to Prod", head={"ref": "staging", "sha": "h" * 40},
+    d = dict(number=40, title="Pushing v1.4.0 (Staging) to Prod", head={"ref": "staging", "sha": "h" * 40},
              base={"ref": "master", "sha": "b" * 40}, commits=463)
     d.update(kw)
     return d
@@ -311,31 +311,31 @@ class Expansion(unittest.TestCase):
 
     def expand_with(self, **kw):
         def expand(n):
-            return rn.Expansion(prs=self.INNER, **kw) if n == 297 else None
+            return rn.Expansion(prs=self.INNER, **kw) if n == 40 else None
         return expand
 
     def notes(self, expand, prs=None):
-        prs = prs or [(175, "fix: gate", "a"), (297, "Pushing v2.2.3 (Staging) to Prod", "e")]
+        prs = prs or [(12, "fix: gate", "a"), (40, "Pushing v1.4.0 (Staging) to Prod", "e")]
         return rn.build_notes(generated(*prs), lambda n: "Gate.", expand=expand)
 
     def test_the_promotion_is_replaced_by_the_prs_inside_it(self):
         notes = self.notes(self.expand_with())
-        self.assertNotIn("Pushing v2.2.3", notes)
+        self.assertNotIn("Pushing v1.4.0", notes)
         self.assertIn("- a (#10, by `@x`)\n  A.", notes)
         self.assertIn("- b (#11, by `@y`)\n  B.", notes)
-        self.assertIn("#297", notes)            # said once, so a reader knows what was opened
+        self.assertIn("#40", notes)
         self.assertIn("## Features", notes)
         self.assertIn("## Fixes", notes)
 
     def test_every_pr_inside_has_its_own_entry_whatever_the_count(self):
         many = [{"number": 100 + i, "title": f"fix: change {i}", "user": "x", "body": f"Change {i}."} for i in range(30)]
-        notes = rn.build_notes(generated((297, "Pushing", "e")), lambda n: "", expand=lambda n: rn.Expansion(prs=many))
+        notes = rn.build_notes(generated((40, "Pushing", "e")), lambda n: "", expand=lambda n: rn.Expansion(prs=many))
         self.assertEqual(sum(1 for line in notes.splitlines() if line.startswith("- change ")), 30)
 
     def test_a_pr_listed_directly_and_inside_appears_once(self):
-        inner = self.INNER + [{"number": 175, "title": "fix: gate", "user": "a", "body": "Gate."}]
-        notes = rn.build_notes(generated((175, "fix: gate", "a"), (297, "Pushing", "e")), lambda n: "Gate.", expand=lambda n: rn.Expansion(prs=inner) if n == 297 else None)
-        self.assertEqual(notes.count("(#175,"), 1)
+        inner = self.INNER + [{"number": 12, "title": "fix: gate", "user": "a", "body": "Gate."}]
+        notes = rn.build_notes(generated((12, "fix: gate", "a"), (40, "Pushing", "e")), lambda n: "Gate.", expand=lambda n: rn.Expansion(prs=inner) if n == 40 else None)
+        self.assertEqual(notes.count("(#12,"), 1)
 
     def test_commits_that_belong_to_no_pr_are_listed(self):
         notes = self.notes(self.expand_with(direct=[("abc1234", "fix: loose change")]))
@@ -343,18 +343,18 @@ class Expansion(unittest.TestCase):
         self.assertIn("- `abc1234` fix: loose change", notes)
 
     def test_a_range_that_could_not_be_read_completely_says_so(self):
-        notes = self.notes(self.expand_with(warnings=["PR #297 has 463 commits but only 300 could be read"]))
+        notes = self.notes(self.expand_with(warnings=["PR #40 has 463 commits but only 300 could be read"]))
         self.assertIn("463 commits but only 300 could be read", notes)
 
     def test_not_a_promotion_leaves_the_pr_alone(self):
         notes = self.notes(lambda n: None)
-        self.assertIn("- Pushing v2.2.3 (Staging) to Prod (#297, by `@e`)", notes)
+        self.assertIn("- Pushing v1.4.0 (Staging) to Prod (#40, by `@e`)", notes)
 
     def test_a_failing_expansion_keeps_the_promotion_line(self):
         def boom(n):
             raise RuntimeError("rate limited")
         notes = self.notes(boom)
-        self.assertIn("(#297, by `@e`)", notes)
+        self.assertIn("(#40, by `@e`)", notes)
 
 
 class OpeningAPromotion(unittest.TestCase):
@@ -362,9 +362,9 @@ class OpeningAPromotion(unittest.TestCase):
 
     def gh(self, pr_meta, commits):
         def gh_json(path):
-            if path.endswith("/pulls/297"):
+            if path.endswith("/pulls/40"):
                 return pr_meta
-            if "/pulls/297/commits" in path:
+            if "/pulls/40/commits" in path:
                 page = int(re.search(r"&page=(\d+)", path).group(1))
                 return commits if page == 1 else []
             raise AssertionError(path)
@@ -377,27 +377,27 @@ class OpeningAPromotion(unittest.TestCase):
         return [{"sha": f"{i:040x}", "commit": {"message": s}} for i, s in enumerate(subjects)]
 
     def test_a_promotion_yields_the_prs_inside_and_the_direct_commits(self):
-        meta = dict(number=297, title="Pushing v2 (Staging) to Prod", head={"ref": "staging", "sha": "h" * 40}, base={"ref": "master", "sha": "b" * 40}, commits=3)
+        meta = dict(number=40, title="Pushing v2 (Staging) to Prod", head={"ref": "staging", "sha": "h" * 40}, base={"ref": "master", "sha": "b" * 40}, commits=3)
         gh = self.gh(meta, self.commits("fix: a (#10)", "fix: b (#11)", "docs: loose note"))
-        got = rn.promotion_expansion(gh, "o/r", 297, "staging", self.info, lambda sha: [])
+        got = rn.promotion_expansion(gh, "o/r", 40, "staging", self.info, lambda sha: [])
         self.assertEqual([p["number"] for p in got.prs], [10, 11])
         self.assertEqual(got.direct, [(f"{2:040x}"[:7], "docs: loose note")])
         self.assertEqual(got.warnings, [])
 
     def test_an_ordinary_pr_is_left_alone(self):
-        meta = dict(number=297, title="fix: a thing", head={"ref": "fix/x", "sha": "h" * 40}, base={"ref": "staging", "sha": "b" * 40}, commits=2)
+        meta = dict(number=40, title="fix: a thing", head={"ref": "fix/x", "sha": "h" * 40}, base={"ref": "staging", "sha": "b" * 40}, commits=2)
         gh = self.gh(meta, self.commits("fix: a (#10)", "fix: b (#11)"))
-        self.assertIsNone(rn.promotion_expansion(gh, "o/r", 297, "staging", self.info, lambda sha: []))
+        self.assertIsNone(rn.promotion_expansion(gh, "o/r", 40, "staging", self.info, lambda sha: []))
 
     def test_a_promotion_with_fewer_than_two_prs_inside_is_not_opened(self):
-        meta = dict(number=297, title="Pushing", head={"ref": "staging", "sha": "h" * 40}, base={"ref": "master", "sha": "b" * 40}, commits=1)
+        meta = dict(number=40, title="Pushing", head={"ref": "staging", "sha": "h" * 40}, base={"ref": "master", "sha": "b" * 40}, commits=1)
         gh = self.gh(meta, self.commits("fix: a (#10)"))
-        self.assertIsNone(rn.promotion_expansion(gh, "o/r", 297, "staging", self.info, lambda sha: []))
+        self.assertIsNone(rn.promotion_expansion(gh, "o/r", 40, "staging", self.info, lambda sha: []))
 
     def test_the_promotion_itself_is_never_counted_among_its_own_prs(self):
-        meta = dict(number=297, title="Pushing", head={"ref": "staging", "sha": "h" * 40}, base={"ref": "master", "sha": "b" * 40}, commits=3)
-        gh = self.gh(meta, self.commits("fix: a (#10)", "fix: b (#11)", "Pushing (#297)"))
-        got = rn.promotion_expansion(gh, "o/r", 297, "staging", lambda n: self.info(n) or {"number": n, "title": "Pushing", "user": "e", "body": ""}, lambda sha: [])
+        meta = dict(number=40, title="Pushing", head={"ref": "staging", "sha": "h" * 40}, base={"ref": "master", "sha": "b" * 40}, commits=3)
+        gh = self.gh(meta, self.commits("fix: a (#10)", "fix: b (#11)", "Pushing (#40)"))
+        got = rn.promotion_expansion(gh, "o/r", 40, "staging", lambda n: self.info(n) or {"number": n, "title": "Pushing", "user": "e", "body": ""}, lambda sha: [])
         self.assertEqual([p["number"] for p in got.prs], [10, 11])
 
 
@@ -427,7 +427,7 @@ class IgnoreCleanup(unittest.TestCase):
         self.assertNotIn("Not listed", notes)
 
     def test_a_written_release_note_keeps_a_cleanup_pr(self):
-        notes = build([(1, "chore(minio): replace the image", "a")], {1: "## Release note\nThe object store image is replaced."})
+        notes = build([(1, "chore(storage): replace the image", "a")], {1: "## Release note\nThe object store image is replaced."})
         self.assertIn("(#1, by `@a`)", notes)
 
     def test_an_upgrade_note_keeps_a_cleanup_pr(self):
@@ -450,7 +450,7 @@ class IgnoreCleanup(unittest.TestCase):
 
     def test_prs_inside_a_promotion_are_filtered_too(self):
         inner = [{"number": 10, "title": "docs: runbook", "user": "x", "body": ""}, {"number": 11, "title": "fix: real", "user": "y", "body": "Real."}]
-        notes = rn.build_notes(generated((297, "Pushing", "e")), lambda n: "", expand=lambda n: rn.Expansion(prs=inner))
+        notes = rn.build_notes(generated((40, "Pushing", "e")), lambda n: "", expand=lambda n: rn.Expansion(prs=inner))
         self.assertNotIn("(#10,", notes)
         self.assertIn("(#11,", notes)
         self.assertIn("Not listed: 1", notes)
@@ -458,7 +458,7 @@ class IgnoreCleanup(unittest.TestCase):
     def test_direct_commits_of_cleanup_types_are_not_listed(self):
         exp = rn.Expansion(prs=[{"number": 11, "title": "fix: real", "user": "y", "body": "Real."}],
                            direct=[("a1b2c3d", "docs: loose note"), ("e4f5a6b", "fix: loose fix")])
-        notes = rn.build_notes(generated((297, "Pushing", "e")), lambda n: "", expand=lambda n: exp)
+        notes = rn.build_notes(generated((40, "Pushing", "e")), lambda n: "", expand=lambda n: exp)
         self.assertNotIn("docs: loose note", notes)
         self.assertIn("- `e4f5a6b` fix: loose fix", notes)
         self.assertIn("Not listed: 1", notes)
@@ -518,7 +518,7 @@ class ReviewCleanup(unittest.TestCase):
         self.assertNotIn("Not listed", notes)
 
     def test_replacing_a_deprecated_image_goes_to_the_review_list(self):
-        self.assertIn(self.REVIEW, self.notes([(1, "chore(minio): replace deprecated image with another", "a")]))
+        self.assertIn(self.REVIEW, self.notes([(1, "chore(storage): replace deprecated image with another", "a")]))
 
     def test_ports_and_nginx_routes_go_to_the_review_list(self):
         notes = self.notes([(1, "chore: dev-proxy defaults follow the plugins' new ports", "a"), (2, "chore(docker): mount the plugin routes dir into nginx", "b")])
@@ -654,6 +654,49 @@ class OnStaging(unittest.TestCase):
                  2: {"number": 2, "title": "fix: c2", "user": "x", "body": ""}}
         got = rn.prs_ahead(gh_json, "o/r", meta(), "staging", lambda n: known.get(n), lambda sha: [], in_release={1})
         self.assertEqual([p["number"] for p in got], [0, 2])
+
+
+class ExampleInDocs(unittest.TestCase):
+    """docs/release-notes-example.md shows what the code generates; this keeps the two equal."""
+
+    URL = "https://github.com/acme/shop/pull/"
+    GENERATED = "\n".join([
+        "## What's Changed",
+        f"* ci: shared workflow gate by @dev in {URL}12",
+        f"* Pushing v1.4.0 (Staging) to Prod by @lead in {URL}40",
+        "", "**Full Changelog**: https://github.com/acme/shop/compare/v1.3.0-prod...v1.4.0-prod"])
+    INNER = [
+        dict(number=21, title="feat(cart): save carts between sessions", user="dev", body="## Release note\nCarts are kept when you sign out and in again."),
+        dict(number=22, title="feat(search): filter results by size", user="dev", body="## Release note\nSearch results can be filtered by size."),
+        dict(number=23, title="fix(api): read the token from the header only", user="dev",
+             body="## Release note\nThe orders endpoint no longer accepts `?token=`; send an Authorization header.\n\n## Upgrade note\nUpdate API clients that send the token in the query string."),
+        dict(number=24, title="fix(api): readiness checks the database; 503 when it is down", user="dev",
+             body="## Release note\n`/health/ready` returns 503 when the database is unreachable (it used to return 200)."),
+        dict(number=25, title="fix(checkout): retry payment callbacks after a timeout", user="dev", body="## Release note\nPayment callbacks are retried after a timeout instead of being lost."),
+        dict(number=26, title="chore(storage): replace a deprecated image with a maintained one", user="dev", body=""),
+        dict(number=27, title="chore(deps): bump a library", user="dev", body=""),
+        dict(number=28, title="docs: update the runbook", user="dev", body=""),
+        dict(number=29, title="test: cover the cart reducer", user="dev", body=""),
+        dict(number=30, title="Add user roles", user="dev", body="## Release note\nAdmins can give users read-only access."),
+        dict(number=31, title="feat!: drop the v1 orders API", user="dev",
+             body="## Release note\nThe v1 orders API is removed; use v2.\n\nBREAKING CHANGE: v1 endpoints return 404."),
+    ]
+
+    def test_the_after_block_in_the_docs_is_what_the_code_generates(self):
+        import contextlib
+        import io
+        bodies = {12: "Adds a reusable workflow that checks plans and docs; a no-op otherwise.", 40: "Promotion."}
+        expansion = rn.Expansion(prs=self.INNER, direct=[("a1b2c3d", "fix: correct a typo in the invoice footer"), ("e4f5a6b", "docs: tidy the readme")])
+        with contextlib.redirect_stderr(io.StringIO()):
+            made = rn.build_notes(self.GENERATED, lambda n: bodies[n], expand=lambda n: expansion if n == 40 else None,
+                                  ahead=[dict(number=44, title="feat: gift cards", user="dev", body="")], ahead_branch="staging")
+        doc = ROOT.joinpath("docs", "release-notes-example.md").read_text(encoding="utf-8")
+        after = re.search(r"## After\n.*?```markdown\n(.*?)\n```", doc, re.S).group(1)
+        self.assertEqual(after.strip(), made.strip())
+
+    def test_the_doc_is_linked_from_the_readme_and_the_workflow_docs(self):
+        self.assertIn("docs/release-notes-example.md", ROOT.joinpath("README.md").read_text(encoding="utf-8"))
+        self.assertIn("release-notes-example.md", ROOT.joinpath("docs", "WORKFLOWS.md").read_text(encoding="utf-8"))
 
 
 class Wiring(unittest.TestCase):

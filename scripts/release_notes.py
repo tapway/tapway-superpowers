@@ -16,8 +16,8 @@ and list commits that belong to no PR separately. If its commits cannot all be r
 the notes say so.
 
 Sections: Breaking changes (a `type!:` title or a `BREAKING CHANGE:` footer line),
-Possible breaking changes (review before publishing: the text says "no longer
-accepts", "used to return" ...), Features, Fixes, Other changes, Upgrade notes (from
+Possible breaking changes (to review before publishing; found by wording such as
+no longer accepts or used to return), Features, Fixes, Other changes, Upgrade notes (from
 each PR's `## Upgrade note`), Direct commits, and with --compare-with BRANCH the PRs
 that are on that branch and not in the release.
 

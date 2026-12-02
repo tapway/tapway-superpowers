@@ -413,6 +413,8 @@ its summary, grouped into features, fixes and other changes
   are on that branch and not in the release.
 - Each repo has its own notes and its own settings file, so a backend and a
   frontend repo can differ.
+- A worked before-and-after example, checked by a test, is in
+  [docs/release-notes-example.md](docs/release-notes-example.md).
 - Changes pushed without a PR are listed as direct commits only inside a promotion.
 - In a private repo, grant the calling job `pull-requests: read`, or the notes
   carry titles only.

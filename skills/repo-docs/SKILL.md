@@ -45,7 +45,24 @@ CI also asks for a specific document when a change looks like one of these:
 If that document really is still accurate, add one extra line per kind:
 `Docs: no impact (schema) — <specific reason>`.
 
-## Step 0 — Understand the Repo First
+## Step 0 — Pick the Version to Document
+
+Do this before reading any code. Docs that mix released and unreleased code are wrong.
+
+1. `git fetch` (with tags) and confirm it worked.
+2. Use the release, tag or branch the user names. If they name none, use the
+   latest release (the production branch or tag), not an integration branch
+   such as `staging`. If it is unclear which one is released, ask.
+3. Read the source from that ref, for example in a detached worktree. The branch
+   that will carry the docs may be ahead of it; do not read code from there.
+4. Put one line under each document title:
+   `Documented from <branch or tag> at <short sha>.`
+5. Older docs and manuals are hints only. Check every claim against the ref, and
+   check that each feature you describe exists in it.
+
+---
+
+## Step 0b — Understand the Repo First
 
 Before writing anything, do a thorough read of the codebase:
 
@@ -75,6 +92,48 @@ Read all major source files to understand:
 - Data models and schemas
 - Entry points and main flows
 - How it is deployed
+
+---
+
+## Diagram Rules
+
+A diagram that parses can still be unreadable. GitHub shrinks a wide diagram to
+the page column, and the text shrinks with it. Every diagram must follow these:
+
+- **One question per diagram.** Split rather than add. Several small diagrams
+  beat one complete one.
+- **Flowcharts:** at most 10 nodes and 12 edges. Prefer `flowchart TB`. A node
+  label is a short name, at most about 25 characters: no file paths, no lists.
+  An edge label is the protocol or verb, at most about 3 words. Put key
+  patterns, topics, ports and paths in a table under the diagram.
+- **System diagram:** if the system has more than about 8 dependencies, draw one
+  diagram per view (who calls the service; what the service calls; the data path).
+- **Sequence diagrams:** at most 5 participants and 12 messages, no nested
+  `alt`. Message text at most about 35 characters. Draw the happy path; describe
+  errors in a table below, or give an important error flow its own diagram.
+  Merge participants that only pass calls through.
+- **ER diagrams:** at most 6 entities, showing only primary and foreign keys.
+  Split by domain. All other columns belong in the table definitions.
+- **Give words room.** Start every sequence diagram with this line, so message
+  text sits between lifelines instead of under them:
+  `%%{init: {"sequence": {"messageAlign": "left", "width": 120, "actorMargin": 100, "messageMargin": 45}}}%%`
+  and every ER diagram with this one, so relationship symbols and labels stay
+  clear of the boxes:
+  `%%{init: {"htmlLabels": false, "er": {"nodeSpacing": 90, "rankSpacing": 110}}}%%`
+- **Detail goes in text.** Anything cut from a diagram goes in the prose or a
+  table next to it, so nothing is lost.
+
+Check the result, do not guess. This renders every block and fails any whose
+on-screen text would be under 12 px, or whose
+message text a lifeline runs through (`<skill-dir>` is the folder of this file):
+
+```bash
+uv run --with playwright python <skill-dir>/scripts/check_diagrams.py docs/*.md --png /tmp/diagrams
+```
+
+Then open the PNG files and look for crossing lines, labels on top of each other
+and long edges; fix by reordering, grouping or splitting. If the script cannot
+run here, say so and say the diagrams were not checked for readability.
 
 ---
 
@@ -108,13 +167,14 @@ broader SamurAI platform (edge / cloud / bridge).
 ## System Diagram
 
 ```mermaid
-graph TD
+flowchart TB
   ...
 ```
 
 Show: external actors → this service → dependencies (DB, queues, external APIs,
 other internal services). Label every arrow with protocol (MQTT, REST, gRPC,
-WebSocket, RTSP, etc.).
+WebSocket, RTSP, etc.). Follow the Diagram Rules: use one diagram per view
+when a single one would exceed them.
 
 ## Component Breakdown
 One paragraph per major internal component (module, class, worker, thread).
@@ -151,14 +211,15 @@ is stateless or purely passes data through.
 State what database(s) are used: DynamoDB, PostgreSQL, Redis, SQLite, etc.
 Include the AWS region / connection context if relevant.
 
-## Entity Relationship Diagram
+## Entity Relationship Diagrams
+
+Keys only, at most 6 entities each, split by domain (see Diagram Rules).
 
 ```mermaid
 erDiagram
   TABLE_NAME {
     type field_name PK
-    type field_name
-    ...
+    type other_id FK
   }
   TABLE_NAME ||--o{ OTHER_TABLE : "relationship"
 ```
@@ -194,7 +255,7 @@ This is the most important file for debugging and onboarding.
 ```markdown
 # Workflows — <Repo Name>
 
-One section per major workflow. Minimum: the happy path for the primary use case.
+One section per major workflow, each within the Diagram Rules limits. Minimum: the happy path for the primary use case.
 Also document: error/retry flows, auth flows, background jobs, scheduled tasks.
 
 ## Workflow: <Name>
@@ -315,6 +376,8 @@ Contact: <relevant person or Slack channel>
 
 Before presenting the docs to the user, verify:
 
+- [ ] Each document names the ref and commit it was written from, and describes nothing that is not in it
+- [ ] The diagram check passes and you have looked at the rendered images
 - [ ] Every Mermaid diagram is syntactically valid (no unclosed blocks)
 - [ ] All external services mentioned in the code appear in ARCHITECTURE.md
 - [ ] DB_SCHEMA.md was skipped if the service has no persistent storage

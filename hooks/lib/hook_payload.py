@@ -45,12 +45,14 @@ def normalize(raw: Any) -> dict[str, Any]:
     return merged
 
 
-# `git`, then only global options (-C dir, -c k=v, --flag[=v]), then `commit`.
-GIT_COMMIT = re.compile(r"\bgit(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?))*\s+commit(?=\s|$|[;&|)\"'])")
+# Loose on purpose: skip a commit hook only when the command has no `commit`
+# word at all. A false match just runs the hook; a missed `git -p commit`
+# would skip the secret scan.
+COMMIT_WORD = re.compile(r"\bcommit\b")
 
 
 def is_git_commit(command: str) -> bool:
-    return bool(GIT_COMMIT.search(command or ""))
+    return bool(COMMIT_WORD.search(command or ""))
 
 
 def commit_gate() -> int:
@@ -60,7 +62,7 @@ def commit_gate() -> int:
     """
     try:
         command = normalize(json.load(sys.stdin))["tool_input"].get("command")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except Exception:  # anything unreadable: run the hook
         return 0
     if not isinstance(command, str) or not command:
         return 0

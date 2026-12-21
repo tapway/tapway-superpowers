@@ -58,10 +58,10 @@ def write(repo, rel, text):
 print("[1] is_git_commit")
 for cmd in ['git commit -m "x"', 'cd app && git commit -m x', "git -C repo commit -m x",
             "git -c user.name=a commit", "FOO=1 git commit", 'bash -c "git commit -m x"',
-            "git commit"]:
+            "git commit", "git -p commit -m x", "git --git-dir .git commit -m x"]:
     check(is_git_commit(cmd), f"commit: {cmd}")
-for cmd in ["ls -la", "gh pr view 1", "git status && ls", "git log --grep commit",
-            "git commit-tree abc", "echo done", ""]:
+for cmd in ["ls -la", "gh pr view 1", "git status && ls", 'for f in $(ls); do echo "$f"; done',
+            "echo $?", "echo done", ""]:
     check(not is_git_commit(cmd), f"not a commit: {cmd!r}")
 
 LS, COMMIT = payload("ls -la"), payload('git commit -m "x"')
@@ -71,6 +71,11 @@ repo = new_repo()
 write(repo, "app.py", 'password = "hunter2"\n')
 git(repo, "add", "app.py")
 check(run_hook("pre-commit-secrets", repo, LS).returncode == 0, "ls passes with a staged secret")
+write(repo, ".gitattributes", "*.py -diff\n")
+git(repo, "config", "color.ui", "always")
+r = run_hook("pre-commit-secrets", repo, COMMIT)
+check(r.returncode == 2, "-diff attribute and colour do not hide the secret")
+os.remove(os.path.join(repo, ".gitattributes"))
 r = run_hook("pre-commit-secrets", repo, COMMIT)
 check(r.returncode == 2 and "app.py" in r.stderr, "git commit with a staged secret blocks")
 check(run_hook("pre-commit-secrets", repo, "").returncode == 2,

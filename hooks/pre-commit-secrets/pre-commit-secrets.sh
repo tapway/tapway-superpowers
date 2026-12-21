@@ -21,7 +21,7 @@ STAGED=$(git diff --cached --name-only)
 
 for FILE in $STAGED; do
   for PATTERN in "${SECRETS_PATTERNS[@]}"; do
-    if git diff --cached -U0 -- "$FILE" 2>/dev/null | grep '^+' | grep -v '^+++' | grep -qiE "$PATTERN"; then
+    if git diff --cached --no-color --no-ext-diff --no-textconv --text -U0 -- "$FILE" 2>/dev/null | grep '^+' | grep -v '^+++ ' | grep -qiE "$PATTERN"; then
       echo "❌ BLOCKED: Possible secret detected in $FILE (pattern: $PATTERN)" >&2
       echo "   Use environment variables instead. See .env.example" >&2
       exit 2

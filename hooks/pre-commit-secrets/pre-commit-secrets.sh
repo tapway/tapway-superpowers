@@ -1,6 +1,13 @@
 #!/bin/bash
 # Pre-commit secrets scanner — blocks commits containing secrets
 
+# Run only for a real `git commit`: the hooks.json `if` filter alone also let
+# other commands through (#122).
+ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+# shellcheck source=../lib/hook_payload.sh
+# A missing helper leaves the hook running (fails closed).
+. "$ROOT/hooks/lib/hook_payload.sh" 2>/dev/null && ! payload_is_git_commit && exit 0
+
 SECRETS_PATTERNS=(
   "sk-[a-zA-Z0-9]{32,}"          # OpenAI keys
   "AKIA[0-9A-Z]{16}"             # AWS access keys
@@ -14,7 +21,7 @@ STAGED=$(git diff --cached --name-only)
 
 for FILE in $STAGED; do
   for PATTERN in "${SECRETS_PATTERNS[@]}"; do
-    if git show ":$FILE" 2>/dev/null | grep -qiE "$PATTERN"; then
+    if git diff --cached -U0 -- "$FILE" 2>/dev/null | grep '^+' | grep -v '^+++' | grep -qiE "$PATTERN"; then
       echo "❌ BLOCKED: Possible secret detected in $FILE (pattern: $PATTERN)" >&2
       echo "   Use environment variables instead. See .env.example" >&2
       exit 2

@@ -10,6 +10,7 @@ silently disable the gate in another.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from typing import Any
 
@@ -44,7 +45,31 @@ def normalize(raw: Any) -> dict[str, Any]:
     return merged
 
 
+# `git`, then only global options (-C dir, -c k=v, --flag[=v]), then `commit`.
+GIT_COMMIT = re.compile(r"\bgit(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?))*\s+commit(?=\s|$|[;&|)\"'])")
+
+
+def is_git_commit(command: str) -> bool:
+    return bool(GIT_COMMIT.search(command or ""))
+
+
+def commit_gate() -> int:
+    """Exit 0 when the commit hooks should run, 1 to skip (#122).
+
+    Runs (fails closed) when the payload has no command we can read.
+    """
+    try:
+        command = normalize(json.load(sys.stdin))["tool_input"].get("command")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return 0
+    if not isinstance(command, str) or not command:
+        return 0
+    return 0 if is_git_commit(command) else 1
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--is-git-commit"]:
+        return commit_gate()
     try:
         raw = json.load(sys.stdin)
     except (json.JSONDecodeError, UnicodeDecodeError):

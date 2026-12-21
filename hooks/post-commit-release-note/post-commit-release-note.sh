@@ -2,6 +2,13 @@
 # Post-commit release note generator
 # Parses conventional commit messages and appends to CHANGELOG.unreleased.md
 
+# Run only after a real `git commit`: the hooks.json `if` filter alone also let
+# other commands through and re-appended the last commit (#122).
+ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+# shellcheck source=../lib/hook_payload.sh
+# A missing helper leaves the hook running (fails closed).
+. "$ROOT/hooks/lib/hook_payload.sh" 2>/dev/null && ! payload_is_git_commit && exit 0
+
 COMMIT_MSG=$(git log -1 --format=%B 2>/dev/null)
 SHORT_HASH=$(git log -1 --format=%h 2>/dev/null)
 COMMIT_DATE=$(git log -1 --format=%ad --date=short 2>/dev/null)

@@ -16,3 +16,13 @@ normalize_payload() {
     cat
   fi
 }
+
+# Commit hooks call this first: returns 1 (skip) only when the payload holds a
+# command that is not a `git commit` (#122). No python3 or no readable command
+# → returns 0 so the hook still runs.
+payload_is_git_commit() {
+  local here
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+  command -v python3 >/dev/null 2>&1 && [ -f "$here/hook_payload.py" ] || return 0
+  python3 "$here/hook_payload.py" --is-git-commit
+}

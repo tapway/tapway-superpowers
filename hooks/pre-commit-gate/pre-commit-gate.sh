@@ -6,6 +6,14 @@
 # Detection: only runs checks relevant to the project's stack, so a backend-only
 # repo doesn't run Node checks (and vice versa). Failures anywhere → exit 2.
 
+# Run only for a real `git commit`: the hooks.json `if` filter alone also let
+# other commands through (#122).
+ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+# shellcheck source=../lib/hook_payload.sh
+# A missing helper leaves the hook running (fails closed).
+. "$ROOT/hooks/lib/hook_payload.sh" 2>/dev/null && ! payload_is_git_commit && exit 0
+exec 1>&2  # Claude Code shows stderr on exit 2, not stdout
+
 CHANGED=$(git diff --cached --name-only 2>/dev/null)
 
 # --- Detect stack from staged files / project layout (no assumptions) ---

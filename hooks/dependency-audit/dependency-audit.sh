@@ -11,16 +11,25 @@
 # FAIL_MODE: fail only on CRITICAL/HIGH by default. Set DEP_AUDIT_STRICT=1 to
 # fail on any finding.
 
+# Run only for a real `git commit`: the hooks.json `if` filter alone also let
+# other commands through (#122).
+ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+# shellcheck source=../lib/hook_payload.sh
+# A missing helper leaves the hook running (fails closed).
+. "$ROOT/hooks/lib/hook_payload.sh" 2>/dev/null && ! payload_is_git_commit && exit 0
+exec 1>&2  # Claude Code shows stderr on exit 2, not stdout
+
 FAIL_MODE="${DEP_AUDIT_STRICT:-0}"
 FAILED=0
 SCANNED=0
 
 echo "→ Running dependency audit..."
 
-# --- Lockfile detection (staged files + committed lockfiles, not ls) ---
+# --- Lockfile detection (staged files only) ---
 STAGED_LOCKFILES=$(git diff --cached --name-only 2>/dev/null | grep -E "\.lock$|package-lock\.json$|yarn\.lock$|pnpm-lock\.yaml$|poetry\.lock$|Pipfile\.lock$|uv\.lock$|go\.sum$|Cargo\.lock$" 2>/dev/null || true)
-TRACKED_LOCKFILES=$(git ls-files 2>/dev/null | grep -E "\.lock$|package-lock\.json$|yarn\.lock$|pnpm-lock\.yaml$|poetry\.lock$|Pipfile\.lock$|uv\.lock$|go\.sum$|Cargo\.lock$" 2>/dev/null || true)
-LOCKFILES="${STAGED_LOCKFILES}${TRACKED_LOCKFILES}"
+# Staged lockfiles only: a commit that changes no dependencies skips the
+# network audit (#116).
+LOCKFILES="$STAGED_LOCKFILES"
 
 # --- Node (npm audit) ---
 if echo "$LOCKFILES" | grep -qE "package-lock\.json$|yarn\.lock$|pnpm-lock\.yaml$"; then

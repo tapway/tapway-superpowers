@@ -59,6 +59,9 @@ jobs:
       - name: pre-bash-safety hook (stdin payload, Claude + Codex)
         run: python tests/test_pre_bash_safety.py
 
+      - name: Commit hooks run only on git commit (#122)
+        run: python tests/test_commit_hooks.py
+
       - name: Skill-eval harness and server template
         run: python tests/test_skill_evals_harness.py
 

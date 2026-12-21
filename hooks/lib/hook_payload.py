@@ -10,6 +10,7 @@ silently disable the gate in another.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from typing import Any
 
@@ -44,7 +45,33 @@ def normalize(raw: Any) -> dict[str, Any]:
     return merged
 
 
+# Loose on purpose: skip a commit hook only when the command has no `commit`
+# word at all. A false match just runs the hook; a missed `git -p commit`
+# would skip the secret scan.
+COMMIT_WORD = re.compile(r"\bcommit\b")
+
+
+def is_git_commit(command: str) -> bool:
+    return bool(COMMIT_WORD.search(command or ""))
+
+
+def commit_gate() -> int:
+    """Exit 0 when the commit hooks should run, 1 to skip (#122).
+
+    Runs (fails closed) when the payload has no command we can read.
+    """
+    try:
+        command = normalize(json.load(sys.stdin))["tool_input"].get("command")
+    except Exception:  # anything unreadable: run the hook
+        return 0
+    if not isinstance(command, str) or not command:
+        return 0
+    return 0 if is_git_commit(command) else 1
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--is-git-commit"]:
+        return commit_gate()
     try:
         raw = json.load(sys.stdin)
     except (json.JSONDecodeError, UnicodeDecodeError):

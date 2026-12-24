@@ -1,5 +1,8 @@
 name: workflow-gate
 
+# One job, on purpose. Callers with `enforce_docs_impact` used to pay for two
+# separate runner minutes per PR (contracts + Docs impact); both checks are
+# cheap local scripts, so they run in the same job and the second minute is gone.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -23,6 +26,7 @@ jobs:
           repository: tapway/tapway-superpowers
           ref: master
           path: .tapway-superpowers
+          persist-credentials: false
 
       - name: Check plan/issue and brainstorm grounding
         env:
@@ -50,25 +54,8 @@ jobs:
           # shellcheck disable=SC2086
           python3 .tapway-superpowers/scripts/workflow_gate.py $files
 
-  docs-impact:
-    name: Docs impact
-    if: github.event_name == 'pull_request' && (github.repository == 'tapway/tapway-superpowers' || inputs.enforce_docs_impact)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        if: github.repository != 'tapway/tapway-superpowers'
-        with:
-          repository: tapway/tapway-superpowers
-          ref: master
-          path: .tapway-superpowers
-          persist-credentials: false
       - name: Review docs disposition
+        if: github.event_name == 'pull_request' && (github.repository == 'tapway/tapway-superpowers' || inputs.enforce_docs_impact)
         env:
           PILOT_REPO: ${{ github.repository == 'tapway/tapway-superpowers' }}
           ENFORCE_DOCS_IMPACT: ${{ inputs.enforce_docs_impact }}
